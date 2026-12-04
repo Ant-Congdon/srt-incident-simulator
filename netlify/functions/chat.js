@@ -312,7 +312,7 @@ Begin now. Give the student a one-sentence safety reminder about defanged URLs, 
         "anthropic-version": "2023-06-01"
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: "claude-sonnet-5-5",
         max_tokens: incident.maxTokens || 1024,   // longer limit for the noisy agentic scenario
         temperature: 0.9,     // slightly lower than 1 for more consistent formatting
         system: SYSTEM_PROMPT,
