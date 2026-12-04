@@ -209,7 +209,7 @@ exports.handler = async function (event) {
       playbook: "Data Breach Playbook",
       subvariants: [
         "A staff member accidentally sent a spreadsheet containing client personal information including names, addresses and tax file numbers to the wrong email recipient outside the organisation.",
-        "An S3 bucket or SharePoint folder containing client records was misconfigured and left publicly accessible. A third party has notified SRT that they can access the files without authentication.",
+        "An S3 bucket or SharePoint folder containing client records was misconfigured and left publicly accessible. A third party has contacted the client to say they can access the files without authentication.",
         "A former employee's account was not fully deprovisioned. Someone has been using those credentials to access the client management system and download records over the past two weeks."
       ],
       iocHint: "Use an attacker IP as the source of the unauthorised access seen in sign-in logs. No file hash or URL is needed for this incident type.",
@@ -221,7 +221,7 @@ exports.handler = async function (event) {
       openingHint: "The opening ticket reports something like: the client website is loading very slowly or not at all, or a VoIP system is dropping every call, or a cloud service the client uses is timing out repeatedly.",
       subvariants: [
         "A client's public-facing website is being hit by a volumetric DDoS attack. The hosting provider has flagged abnormal traffic levels. Staff cannot access the admin panel and customers are reporting the site as down.",
-        "SRT's own VoIP system is receiving a flood of SIP INVITE requests from multiple IP addresses, causing all inbound and outbound calls to fail. This is affecting SRT's ability to support any clients by phone.",
+        "The client's VoIP phone system is receiving a flood of SIP INVITE requests from multiple IP addresses, causing all inbound and outbound calls to fail. Staff cannot make or receive calls and customers cannot get through.",
         "A client's cloud-hosted line-of-business application is experiencing a slowdown that started after a competitor posted their IP range on a public forum. The application provider has confirmed an application-layer attack is in progress."
       ],
       iocHint: "Use two or three attacker IPs from the IOC bank as source addresses seen in firewall or WAF logs. No file hash or URL is needed."
@@ -230,12 +230,12 @@ exports.handler = async function (event) {
       type: "Supply Chain Compromise",
       playbook: "Malware Playbook",
       subvariants: [
-        "SRT uses 3CX Desktop App for internal and client calls. A routine auto-update has pushed a trojanised version of the 3CX client to all workstations that have auto-update enabled. The legitimate 3CX binary has been replaced with one that beacons to an attacker-controlled server. This mirrors the real 2023 3CX supply chain attack.",
-        "A managed antivirus vendor SRT resells has pushed a bad signature update that is causing the endpoint agent to crash on Windows 11 machines across multiple client sites simultaneously. It is not yet clear whether this is a supply chain attack or a faulty update.",
-        "A widely used accounting add-in that Hartley and Boyd Accounting relies on has been compromised. The vendor has issued an advisory warning that versions released in the past 30 days contain a remote access backdoor. SRT needs to assess exposure across all clients who use the product."
+        "The client uses the 3CX Desktop App for staff calls. A routine auto-update has pushed a trojanised version of the 3CX client to the client's workstations that have auto-update enabled. The legitimate 3CX binary has been replaced with one that beacons to an attacker-controlled server. This mirrors the real 2023 3CX supply chain attack.",
+        "The managed antivirus agent installed on the client's workstations received a bad signature update from the vendor. It is causing the endpoint agent to crash on the client's Windows 11 machines at the same time. It is not yet clear whether this is a supply chain attack or a faulty update.",
+        "A widely used add-in for the client's main business software (choose one that suits the client's industry, such as accounting, practice management or document management) has been compromised. The vendor has issued an advisory warning that versions released in the past 30 days contain a remote access backdoor. The student must work out which of the client's workstations have the add-in installed."
       ],
       iocHint: "Use a file hash from the IOC bank as the hash of the trojanised binary. Use an attacker IP as the command-and-control beacon destination seen in firewall egress logs.",
-      openingHint: "The opening ticket reports something like: a staff member noticed their phone app updated overnight and it is behaving oddly, or multiple clients are ringing at once with the same problem after an overnight update, or a vendor security advisory just landed in the SRT inbox."
+      openingHint: "The opening ticket reports something like: a staff member at the client noticed their phone app updated overnight and it is behaving oddly, or several staff at the client report the same problem after an overnight update, or the client forwards a vendor security advisory they just received."
     },
     {
       /*
@@ -276,14 +276,14 @@ exports.handler = async function (event) {
   /*
     CLIENT ROSTER
     Each client has a name, industry context, and a primary contact.
-    SRT itself is also an option so some incidents are internal.
+    Every incident happens at exactly ONE of these clients. SRT itself is
+    never the victim, so it is deliberately NOT in this list.
   */
   var CLIENTS = [
-    { name: "ChemPro Solutions",       context: "agricultural chemical supplier in Busselton",   contact: "Olivia Harris (Office Manager)" },
-    { name: "Coastal Harvest Foods",   context: "food processor in Margaret River",               contact: "William Clarke (Operations Lead)" },
-    { name: "Hartley and Boyd Accounting", context: "accounting firm in Albany",                 contact: "Amelia Walker (Partner)" },
-    { name: "Southern Forests Realty", context: "real estate agency in Manjimup",                contact: "Noah Patterson (Principal)" },
-    { name: "South Regional Technologies (internal)", context: "SRT's own internal infrastructure", contact: "Charlotte Nguyen (Service Desk Manager)" }
+    { name: "Chempro Solutions",             context: "agricultural chemical supplier in Busselton", contact: "Olivia Harris (Office Manager)" },
+    { name: "Crawford & Palmer Legal",       context: "law firm in Bunbury",                         contact: "Noah Patterson (Principal Lawyer)" },
+    { name: "Bay Central Medical Centre",    context: "general practice medical centre in Busselton", contact: "William Clarke (Practice Manager)" },
+    { name: "Regional Accounting Excellence", context: "accounting firm in Albany",                  contact: "Amelia Walker (Partner)" }
   ];
 
   /* Staff names for the person who reports or is affected */
@@ -323,6 +323,7 @@ Client:          ${client.name} (${client.context})
 Client contact:  ${client.contact}
 Affected staff:  ${staffName} (a staff member at ${client.name})
 Day and time:    ${day}, ${time} AWST
+Scope rule:      This incident happens at ${client.name} ONLY. SRT's own systems and staff are not affected, and no other client is affected.
 
 Scenario detail:
 ${variant}
@@ -351,8 +352,11 @@ ORGANISATION FACTS (use consistently)
 SRT internal: Service Desk Manager Charlotte Nguyen, tier 2 analyst Jack Miller, Security Lead Oliver Tan. SRT uses an EDR platform, Microsoft 365, and a ticketing system.
 Other staff names if needed: Isla, Henry, Mia, Thomas, Grace, Lachlan, Ruby, Ethan, Sophie, Matilda. Surnames: Smith, Brown, Wilson, Taylor, Lee, Kelly.
 
+SINGLE CLIENT RULE (applies to every message in the run)
+The whole incident happens at the one client named in the brief. SRT itself is never the victim: its network, systems, accounts, phones and staff are not compromised, and SRT staff appear only as responders and contacts. Never introduce a second client. Never say or imply that other clients or SRT are affected, exposed or at risk. If the student asks whether other clients or SRT are affected, reply in-world that nothing has been seen outside the named client, and keep the scenario at that client. Every ticket, email, log line and alert must name the assigned client's staff, devices and systems only.
+
 DATA RULES
-Victim side stays fictional. For anything belonging to SRT or its clients use only RFC 5737 IPs (192.0.2.x, 198.51.100.x, 203.0.113.x), domains ending in .invalid or .example, and invented email addresses. Never invent a real organisation as a victim.
+Victim side stays fictional. For anything belonging to the client (or SRT as a responder) use only RFC 5737 IPs (192.0.2.x, 198.51.100.x, 203.0.113.x), domains ending in .invalid or .example, and invented email addresses. Never invent a real organisation as a victim.
 Threat side uses real indicators from the IOC BANK only. Do not invent attacker IPs, URLs or hashes.
 IOC lookups must work narratively. If the student checks a bank indicator in AbuseIPDB, VirusTotal, URLhaus or URLScan.io, confirm a realistic positive result. Reward students who look indicators up before deciding.
 
