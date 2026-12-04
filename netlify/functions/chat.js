@@ -10,10 +10,17 @@
   anchor to the most statistically common incident type when asked to "be
   random". The fix is to remove that decision from Claude entirely.
 
-  Node now picks the incident type using crypto.randomInt (cryptographically
-  random, not biased by training data), selects a random sub-variant and
-  client, then injects the full scenario brief directly into the system
-  prompt. Claude receives a concrete assignment, not a choice.
+  Node now picks the incident type (random, not biased by training data),
+  selects a random sub-variant and client, then injects the full scenario
+  brief directly into the system prompt. Claude receives a concrete
+  assignment, not a choice.
+
+  KEEPING THE SCENARIO FIXED DURING A SESSION
+  -------------------------------------------
+  This function remembers nothing between turns. To stop the incident
+  changing on every reply, the first request gets a random "seed" (a whole
+  number). The seed is returned to the browser, which sends it back with every
+  later message. The same seed always rebuilds the same scenario.
 
   ENVIRONMENT VARIABLES (set in Netlify dashboard)
   -------------------------------------------------
@@ -49,15 +56,115 @@ exports.handler = async function (event) {
   var saveSession = body.saveSession || null;
 
   // ---------------------------------------------------------------------------
-  // SCENARIO SELECTION
-  // This runs on every first message (history length === 1, the hidden trigger).
-  // On subsequent turns the selection is already baked into the conversation
-  // history so we skip it.
-  //
-  // We select: incident type, sub-variant, client, and reporting staff member.
-  // All of these are injected into the system prompt as hard facts so Claude
-  // has no discretion over the incident type.
+  // SAVE-ONLY REQUESTS
+  // When the exercise ends, the browser sends the student's record here to be
+  // stored in Supabase. That is all this request does. It must NOT call the
+  // model: a model call would cost money and have nothing useful to say.
   // ---------------------------------------------------------------------------
+  if (saveSession) {
+    return await saveToSupabase(saveSession);
+  }
+
+  /*
+    saveToSupabase
+    Writes one finished session to the "sessions" table. If Supabase has not
+    been set up (no environment variables), it quietly does nothing so the
+    simulation still works. It never throws, so a database problem cannot
+    break the page for the student.
+  */
+  async function saveToSupabase(session) {
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
+      return { statusCode: 200, body: JSON.stringify({ saved: false, reason: "Supabase not configured" }) };
+    }
+    try {
+      var res = await fetch(process.env.SUPABASE_URL + "/rest/v1/sessions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": process.env.SUPABASE_SERVICE_KEY,
+          "Authorization": "Bearer " + process.env.SUPABASE_SERVICE_KEY,
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify({
+          student_name:   session.studentName   || null,
+          student_id:     session.studentId     || null,
+          incident_type:  session.incidentType  || null,
+          sitrep:         session.sitrep        || null,
+          logbook:        session.logbook       || null,
+          transcript:     session.transcript    || null,
+          completed_at:   new Date().toISOString()
+        })
+      });
+      if (!res.ok) {
+        console.error("Supabase save failed with status " + res.status);
+        return { statusCode: 200, body: JSON.stringify({ saved: false }) };
+      }
+      return { statusCode: 200, body: JSON.stringify({ saved: true }) };
+    } catch (supabaseErr) {
+      console.error("Supabase save failed:", supabaseErr.message);
+      return { statusCode: 200, body: JSON.stringify({ saved: false }) };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // SCENARIO SELECTION (fixed once per session by a "seed")
+  //
+  // THE PROBLEM THIS SOLVES
+  // This function runs fresh on every turn. It remembers nothing between
+  // turns. Earlier versions picked a new random scenario on every turn, so the
+  // model was told about a different incident each time the student replied.
+  //
+  // THE FIX
+  // A "seed" is just a whole number. The same seed always produces the same
+  // scenario. The first request has no seed, so the server makes a random one
+  // and sends it back with the reply. The browser sends it back on every later
+  // turn, and the server rebuilds exactly the same scenario from it.
+  //
+  // We select: incident type, sub-variant, client, staff member, day and time.
+  // All of these are injected into the system prompt as hard facts so Claude
+  // has no discretion over the incident.
+  // ---------------------------------------------------------------------------
+
+  /*
+    A seed is valid if it is a whole number from 0 up to (but not including)
+    4294967296 (2 to the power of 32). Anything else is treated as "no seed".
+  */
+  var rawSeed = body.seed;
+  var seedIsValid = (typeof rawSeed === "number") && Number.isInteger(rawSeed) &&
+                    rawSeed >= 0 && rawSeed < 4294967296;
+
+  /*
+    If this is NOT the first message of the session and there is no valid
+    seed, something is wrong (for example the student has an old copy of the
+    page open from before this fix). Rolling a new scenario here would silently
+    change the incident, so we stop and say so instead.
+  */
+  if (!seedIsValid && messages.length > 1) {
+    return {
+      statusCode: 400,
+      body: JSON.stringify({ error: "This session is out of date. Please refresh the page and press New incident." })
+    };
+  }
+
+  /* First message of a session: make a fresh random seed using Node's crypto. */
+  var seed = seedIsValid ? rawSeed : crypto.randomInt(4294967296);
+
+  /*
+    mulberry32: a tiny, well-known random number generator. Give it a seed and
+    it produces the same sequence of numbers every time. Each call returns a
+    number from 0 up to (but not including) 1.
+  */
+  function makeRng(startSeed) {
+    var state = startSeed >>> 0;
+    return function () {
+      state = (state + 0x6D2B79F5) >>> 0;
+      var t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var rng = makeRng(seed);
 
   /*
     INCIDENT LIBRARY
@@ -162,7 +269,7 @@ exports.handler = async function (event) {
         "DP5 Escalate: scope is now wide and the backup server or file server is at risk. Taking the whole client network offline is a business decision above tier 1. The student must recommend it with a business impact case and get approval from Security Lead Oliver Tan and the client contact. Decide the consequences from their timing and reasoning.",
         "DP6 Recover and close: staged recovery after the network is offline or the activity is contained. The student decides what to restore first, which credentials to rotate, what to verify before reconnecting, and what to recommend (multi-factor authentication, patching, less exposure to the internet)."
       ].join("\n"),
-      maxTokens: 1400
+      maxTokens: 2400
     }
   ];
 
@@ -183,9 +290,14 @@ exports.handler = async function (event) {
   var STAFF_FIRST = ["Isla", "Henry", "Mia", "Thomas", "Grace", "Lachlan", "Ruby", "Ethan", "Sophie", "Matilda", "Oliver", "Chloe"];
   var STAFF_LAST  = ["Smith", "Brown", "Wilson", "Taylor", "Lee", "Kelly", "Harris", "Clarke", "Walker", "Patterson", "Nguyen", "Miller"];
 
-  /* True random selection using Node's crypto module */
+  /*
+    Choose one item from a list. It uses the seeded generator above, so the
+    same seed gives the same choices in the same order on every turn.
+    The picks below MUST stay in this order: changing the order changes
+    which scenario a given seed produces.
+  */
   function pick(arr) {
-    return arr[crypto.randomInt(arr.length)];
+    return arr[Math.floor(rng() * arr.length)];
   }
 
   /* Build the scenario brief that gets injected into the system prompt */
@@ -357,37 +469,11 @@ Begin now. Give the student a one-sentence safety reminder about defanged URLs, 
     return { statusCode: 500, body: JSON.stringify({ error: "Empty reply from Anthropic" }) };
   }
 
-  // ---------------------------------------------------------------------------
-  // OPTIONAL: SAVE TO SUPABASE
-  // ---------------------------------------------------------------------------
-  if (saveSession && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY) {
-    try {
-      await fetch(process.env.SUPABASE_URL + "/rest/v1/sessions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": process.env.SUPABASE_SERVICE_KEY,
-          "Authorization": "Bearer " + process.env.SUPABASE_SERVICE_KEY,
-          "Prefer": "return=minimal"
-        },
-        body: JSON.stringify({
-          student_name:   saveSession.studentName   || null,
-          student_id:     saveSession.studentId     || null,
-          incident_type:  saveSession.incidentType  || null,
-          sitrep:         saveSession.sitrep        || null,
-          logbook:        saveSession.logbook        || null,
-          transcript:     saveSession.transcript     || null,
-          completed_at:   new Date().toISOString()
-        })
-      });
-    } catch (supabaseErr) {
-      console.error("Supabase save failed:", supabaseErr.message);
-    }
-  }
-
+  // Send the reply AND the seed. The browser keeps the seed and sends it back
+  // with every later message so the incident stays the same all session.
   return {
     statusCode: 200,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reply: replyText })
+    body: JSON.stringify({ reply: replyText, seed: seed })
   };
 };

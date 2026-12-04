@@ -705,6 +705,10 @@
      STATE
   ---------------------------------------------------------------- */
   var history     = [];
+  /* The scenario "seed". The server makes it on the first reply and we send
+     it back on every later message so the incident stays the same all
+     session. It is cleared when a new incident starts. */
+  var seed        = null;
   var busy        = false;
   var studentName = "";
   var studentId   = "";
@@ -918,6 +922,8 @@
   async function callAPI(saveSession) {
     var payload = { messages: history };
     if (saveSession) { payload.saveSession = saveSession; }
+    /* Send the seed once we have one. The very first message has none. */
+    if (seed !== null) { payload.seed = seed; }
 
     var response = await fetch("/api/chat", {
       method: "POST",
@@ -935,6 +941,8 @@
 
     if (data.error) { throw new Error(data.error); }
     if (!data.reply) { throw new Error("Empty reply received."); }
+    /* Keep the seed the server gave us (only needed from the first reply). */
+    if (typeof data.seed === "number") { seed = data.seed; }
     return data.reply;
   }
 
@@ -999,7 +1007,7 @@
     fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, saveSession: session })
+      body: JSON.stringify({ saveSession: session })
     }).catch(function () {});
   }
 
@@ -1210,6 +1218,7 @@
   function restart() {
     if (!confirm("Start a new incident? Your current notes will be cleared.")) { return; }
     history = [];
+    seed = null;   /* forget the old scenario so the next run gets a new one */
     chatBox.innerHTML = "";
     logbook.value = "";
     document.querySelectorAll(".field-input").forEach(function (el) { el.innerText = ""; });
