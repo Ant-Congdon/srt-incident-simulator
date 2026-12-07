@@ -143,6 +143,7 @@
 
 <header class="topbar">
   <strong>South Regional Technologies: Quick Response Exercise</strong>
+  <a href="/" style="color:#0f1a05;font-weight:600">Back to the start page</a>
   <span id="sessionChip" class="chip hidden" aria-label="Session number"></span>
 </header>
 
@@ -618,6 +619,9 @@
   document.querySelectorAll(".level-btn").forEach(function (b) {
     b.addEventListener("click", function () { startLevel(b.getAttribute("data-level"), b); });
   });
+  /* A link such as /quick?level=ICTCYS406 starts that level at once. */
+  var wanted = new URLSearchParams(window.location.search).get("level");
+  if (wanted === "BSBXCS302" || wanted === "ICTCYS406") { startLevel(wanted); }
   $("btnCopy").addEventListener("click", copyDecisions);
   $("form").addEventListener("submit", submit);
   $("btnPdf").addEventListener("click", downloadPDF);

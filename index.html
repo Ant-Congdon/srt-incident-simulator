@@ -525,7 +525,22 @@
        UTILITIES
     ================================================================ */
     .hidden { display: none !important; }
-  </style>
+  
+    /* Level picker on the start screen */
+    .level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+    @media (max-width: 760px) { .level-grid { grid-template-columns: 1fr; } }
+    .level-link { display: flex; flex-direction: column; gap: .35rem; min-height: 200px; padding: 1.25rem; text-decoration: none;
+      background: #799900; color: #0f1a05; border: 3px solid #2d3a00; border-radius: 16px; }
+    .level-link:hover { background: #8bb000; }
+    .level-link:focus-visible { outline: 3px solid #2d3a00; outline-offset: 3px; }
+    .level-tag  { font-size: .9rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .level-code { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .level-name { font-size: 1.15rem; font-weight: 700; }
+    .level-desc { margin-top: auto; font-size: 1rem; }
+    .level-note { color: #556247; font-size: .95rem; }
+    .level-divider { border: 0; border-top: 2px solid #c9d3b0; margin: 1.75rem 0 1.25rem; }
+    .before-heading { margin: 1rem 0 .5rem; color: #2d3a00; }
+</style>
 </head>
 <body>
 <div class="app-wrap">
@@ -546,7 +561,32 @@
 
   <!-- START SCREEN -->
   <div class="start-screen" id="startScreen">
-    <h2>Before you begin</h2>
+
+    <section class="level-picker" aria-labelledby="levelHeading">
+      <h2 id="levelHeading">Choose your level</h2>
+      <p>Pick the unit you are studying. You get one ticket. You decide what to do. Then you fill in a Situation Report and get feedback.</p>
+      <div class="level-grid">
+        <a class="level-link" href="/quick?level=BSBXCS302">
+          <span class="level-tag">Level 1</span>
+          <span class="level-code">BSBXCS302</span>
+          <span class="level-name">Identify and report online security threats</span>
+          <span class="level-desc">A clear ticket. The key evidence is labelled for you.</span>
+        </a>
+        <a class="level-link" href="/quick?level=ICTCYS406">
+          <span class="level-tag">Level 2</span>
+          <span class="level-code">ICTCYS406</span>
+          <span class="level-name">Respond to cyber security incidents</span>
+          <span class="level-desc">A raw ticket with logs and noise. You find the key evidence and answer extra questions.</span>
+        </a>
+      </div>
+      <p class="level-note">A session number is made for you. You do not need a student number.</p>
+    </section>
+
+    <hr class="level-divider">
+    <h2>Or use the full simulator</h2>
+    <p>The full simulator has six decision points. You chat with the simulator at each one.</p>
+
+    <h3 class="before-heading">Before you begin</h3>
     <p>You are a tier 1 analyst on the service desk at South Regional Technologies. A ticket is about to arrive. Work through the incident across six decision points. At each one, type what you would do and, just as importantly, why.</p>
     <p>Use the Situation Report and Logbook panels beside the chat as you go. Keep the SitRep current and log every decision with the time, the action and your reasoning.</p>
 
