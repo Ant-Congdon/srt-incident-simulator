@@ -899,7 +899,7 @@ function mark(built, ans, rep) {
   if (level === "ICTCYS406") {
     var sevOk = ans.severity === key.severity;
     checks.push({ ok: sevOk, text: "Severity rating: " + key.severity,
-      note: "Use the CIRP classification table: Low, Medium, High or Critical. The answer here is " + key.severity + "." });
+      note: "Use the severity table in the playbook: Low, Medium, High or Critical. The answer here is " + key.severity + "." });
     got31 += sevOk ? 1 : 0; max31 += 1;
   }
   out.criteria.push({ code: "3.1", title: "Provide information to document the incident", got: got31, max: max31, items: checks });
