@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SRT Quick Response Exercise</title>
+
+  <!-- jsPDF makes the PDF in the browser. The Content-Security-Policy in netlify.toml allows this domain. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    /* ==================================================================
+       DESIGN TOKENS
+       Primary colour #799900 is used for fills. Text on #799900 is always
+       near-black (contrast 6:1) because white on #799900 is too faint.
+       Dark green #4d6200 is used for headings and for white-text buttons.
+    ================================================================== */
+    :root {
+      --primary:      #799900;
+      --primary-ink:  #0f1a05;   /* text on the primary colour */
+      --dark:         #4d6200;   /* headings, dark buttons (white text) */
+      --deep:         #2d3a00;
+      --tint:         #eef3df;
+      --page:         #f6f8ee;
+      --paper:        #ffffff;
+      --ink:          #1f2a17;
+      --muted:        #556247;   /* contrast 5.7:1 on white */
+      --line:         #c9d3b0;
+      --good:         #1f6b2a;
+      --bad:          #8a1c1c;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); font-size: 17px; line-height: 1.55; color: var(--ink); background: var(--page); }
+    h1, h2, h3 { color: var(--dark); line-height: 1.25; margin: 0 0 .5rem; }
+    h1 { font-size: 1.9rem; } h2 { font-size: 1.35rem; } h3 { font-size: 1.1rem; }
+    p { margin: 0 0 .8rem; }
+    a { color: var(--dark); }
+    .hidden { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+    /* Keyboard focus is always clearly visible */
+    :focus-visible { outline: 3px solid var(--deep); outline-offset: 2px; }
+
+    /* ---------- top bar ---------- */
+    .topbar { background: var(--primary); color: var(--primary-ink); padding: .75rem 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .topbar strong { font-size: 1.1rem; }
+    .chip { background: var(--paper); color: var(--deep); border: 2px solid var(--deep); border-radius: 999px; padding: .15rem .8rem; font-family: var(--mono); font-size: .95rem; }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 1.25rem; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; }
+
+    /* ---------- start screen ---------- */
+    .start { max-width: 860px; margin: 1.5rem auto; }
+    .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin: 1rem 0 1.25rem; }
+    @media (max-width: 760px) { .levels { grid-template-columns: 1fr; } }
+    .level-btn {
+      font: inherit; text-align: left; cursor: pointer; min-height: 220px;
+      background: var(--primary); color: var(--primary-ink);
+      border: 3px solid var(--deep); border-radius: 16px; padding: 1.5rem;
+      display: flex; flex-direction: column; gap: .5rem; justify-content: flex-start;
+    }
+    .level-btn:hover { background: #8bb000; }
+    .level-btn .tag  { font-size: .95rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .level-btn .code { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+    .level-btn .name { font-size: 1.2rem; font-weight: 700; }
+    .level-btn .desc { font-size: 1.05rem; margin-top: auto; }
+    .level-btn[disabled] { opacity: .6; cursor: progress; }
+    .note { color: var(--muted); font-size: .95rem; }
+    .error { background: #fbeaea; border: 2px solid var(--bad); color: var(--bad); border-radius: 10px; padding: .75rem 1rem; margin: 1rem 0; font-weight: 600; }
+
+    /* ---------- work screen ---------- */
+    .work { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 980px) { .work { grid-template-columns: 1fr; } }
+    .ticket { position: sticky; top: .75rem; max-height: calc(100vh - 1.5rem); overflow: auto; }
+    @media (max-width: 980px) { .ticket { position: static; max-height: none; } }
+    .ticket-head { background: var(--tint); border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; margin-bottom: .8rem; font-size: .98rem; }
+    .ticket-head div { display: flex; gap: .5rem; } .ticket-head b { min-width: 6.5rem; }
+    .evidence { border-left: 5px solid var(--primary); padding: .35rem .8rem; margin: .6rem 0; background: #fbfcf6; }
+    .evidence .src { font-weight: 700; color: var(--dark); }
+    pre.raw { margin: .3rem 0 0; padding: .6rem .8rem; background: #1f2a17; color: #f2f6e3; border-radius: 6px; font-family: var(--mono); font-size: .85rem; white-space: pre-wrap; word-break: break-all; }
+    .iocbox { border: 3px solid var(--dark); border-radius: 10px; padding: .7rem .9rem; margin-top: 1rem; background: var(--tint); }
+    .iocbox h3 { margin-bottom: .4rem; }
+    .ioc { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; padding: .3rem 0; border-top: 1px dashed var(--line); }
+    .ioc:first-of-type { border-top: 0; }
+    .ioc .kind { min-width: 8.5rem; font-weight: 700; }
+    .ioc code { font-family: var(--mono); font-size: .9rem; word-break: break-all; flex: 1 1 12rem; }
+    .btn { font: inherit; cursor: pointer; border-radius: 10px; padding: .6rem 1.1rem; min-height: 44px; border: 2px solid var(--dark); }
+    .btn-primary { background: var(--dark); color: #fff; font-weight: 700; }
+    .btn-primary:hover { background: var(--deep); }
+    .btn-secondary { background: var(--paper); color: var(--dark); font-weight: 600; }
+    .btn-secondary:hover { background: var(--tint); }
+    .btn-small { min-height: 36px; padding: .2rem .7rem; font-size: .9rem; }
+
+    fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 1.1rem; padding: .8rem 1rem 1rem; }
+    legend { font-weight: 700; color: var(--dark); padding: 0 .4rem; }
+    .hint { color: var(--muted); font-size: .95rem; margin: 0 0 .5rem; }
+    .opt { display: flex; gap: .65rem; align-items: flex-start; padding: .55rem .6rem; border: 2px solid var(--line); border-radius: 8px; margin-bottom: .45rem; cursor: pointer; background: var(--paper); }
+    .opt:hover { border-color: var(--primary); }
+    .opt input { width: 1.3rem; height: 1.3rem; margin-top: .2rem; accent-color: var(--dark); flex: none; }
+    .opt:has(input:checked) { border-color: var(--dark); background: var(--tint); }
+
+    /* ---------- Situation Report (looks like the SRT template) ---------- */
+    table.sitrep { width: 100%; border-collapse: collapse; background: var(--paper); }
+    table.sitrep th, table.sitrep td { border: 1px solid #222; padding: .45rem .6rem; vertical-align: top; text-align: left; }
+    table.sitrep thead th { background: var(--primary); color: var(--primary-ink); font-weight: 700; }
+    table.sitrep th[scope="row"] { width: 34%; font-weight: 700; background: #fafcf2; }
+    table.sitrep th[scope="row"] small { font-weight: 400; display: block; color: var(--muted); }
+    table.sitrep input[type=text], table.sitrep textarea, table.sitrep select {
+      width: 100%; font: inherit; color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: 6px; padding: .35rem .5rem;
+    }
+    table.sitrep textarea { min-height: 4.2rem; resize: vertical; }
+    table.sitrep thead input { border-color: var(--deep); }
+    @media (max-width: 640px) {
+      table.sitrep, table.sitrep thead, table.sitrep tbody, table.sitrep tr, table.sitrep th, table.sitrep td { display: block; width: 100% !important; }
+      table.sitrep th[scope="row"] { border-bottom: 0; }
+      table.sitrep td { border-top: 0; }
+    }
+    .word-count { font-size: .85rem; color: var(--muted); text-align: right; }
+    .actions-row { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1rem; align-items: center; }
+
+    /* ---------- results ---------- */
+    .score { font-size: 2.2rem; font-weight: 800; color: var(--dark); }
+    .crit { border: 2px solid var(--line); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; background: var(--paper); }
+    .crit header { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
+    .badge { display: inline-block; border-radius: 999px; padding: .1rem .8rem; font-weight: 700; border: 2px solid; }
+    .badge.met { color: var(--good); border-color: var(--good); background: #eaf6ec; }
+    .badge.notmet { color: var(--bad); border-color: var(--bad); background: #fbeaea; }
+    ul.fb { list-style: none; padding: 0; margin: .6rem 0 0; }
+    ul.fb li { padding: .4rem 0 .4rem 0; border-top: 1px solid #e6ebd6; }
+    .tick { font-weight: 800; display: inline-block; min-width: 5.3rem; }
+    .tick.yes { color: var(--good); } .tick.no { color: var(--bad); } .tick.info { color: var(--muted); }
+    table.compare { width: 100%; border-collapse: collapse; font-size: .97rem; table-layout: fixed; }
+    table.compare th:first-child { width: 17%; }
+    table.compare td, table.compare th { overflow-wrap: anywhere; }
+    table.compare th, table.compare td { border: 1px solid var(--line); padding: .45rem .6rem; vertical-align: top; text-align: left; }
+    table.compare thead th { background: var(--tint); color: var(--deep); }
+    footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 1rem; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <strong>South Regional Technologies: Quick Response Exercise</strong>
+  <span id="sessionChip" class="chip hidden" aria-label="Session number"></span>
+</header>
+
+<main id="main">
+
+  <!-- ============================ START ============================ -->
+  <section id="screenStart" class="start" aria-labelledby="startTitle">
+    <h1 id="startTitle">Quick Response Exercise</h1>
+    <p>You work on the SRT service desk. You are the L1 analyst. You will get one ticket from a client.</p>
+    <p>Read the ticket. Decide what to do. Then fill in the Situation Report and get your feedback.</p>
+    <h2>Choose your level</h2>
+    <div class="levels">
+      <button class="level-btn" data-level="BSBXCS302" type="button">
+        <span class="tag">Level 1</span>
+        <span class="code">BSBXCS302</span>
+        <span class="name">Identify and report online security threats</span>
+        <span class="desc">A clear ticket. The key evidence is labelled for you.</span>
+      </button>
+      <button class="level-btn" data-level="ICTCYS406" type="button">
+        <span class="tag">Level 2</span>
+        <span class="code">ICTCYS406</span>
+        <span class="name">Respond to cyber security incidents</span>
+        <span class="desc">A raw ticket with logs and noise. You find the key evidence and answer extra questions.</span>
+      </button>
+    </div>
+    <p class="note">You do not need a student number. A session number is made for you when you choose a level.</p>
+    <div id="startError" class="error hidden" role="alert"></div>
+  </section>
+
+  <!-- ============================ WORK ============================= -->
+  <section id="screenWork" class="work hidden">
+
+    <aside class="card ticket" aria-labelledby="ticketTitle">
+      <h2 id="ticketTitle">Ticket</h2>
+      <div class="ticket-head" id="ticketHead"></div>
+      <h3 id="tSubject"></h3>
+      <p id="tMessage"></p>
+      <div id="tEvidence"></div>
+      <div id="tIocs"></div>
+      <p class="note" id="tNote"></p>
+    </aside>
+
+    <div>
+      <form id="form" class="card" novalidate>
+        <h2>Step 1: Your decisions</h2>
+        <fieldset id="fsPlaybook"><legend>1. Which playbook will you work from?</legend><div id="qPlaybook"></div></fieldset>
+        <fieldset id="fsActions"><legend>2. What will you do now to block the attack?</legend>
+          <p class="hint">Select every action L1 should take. Do not select actions that L1 is not allowed to do.</p><div id="qActions"></div></fieldset>
+        <fieldset id="fsEscalation"><legend>3. What is the next escalation point?</legend><div id="qEscalation"></div></fieldset>
+        <fieldset id="fsReports"><legend>4. Which external reports are needed?</legend>
+          <p class="hint">The CIRT makes external reports. You decide which ones are needed and tell the CIRT.</p><div id="qReports"></div></fieldset>
+        <fieldset id="fsSeverity" class="hidden"><legend>5. What is the severity?</legend>
+          <p class="hint">Use the classification table in the Cyber Incident Response Plan.</p><div id="qSeverity"></div></fieldset>
+        <fieldset id="fsEvidence" class="hidden"><legend>6. What evidence will you keep?</legend>
+          <p class="hint">Select all that apply.</p><div id="qEvidence"></div></fieldset>
+
+        <h2>Step 2: Situation Report</h2>
+        <p>Copy your decisions into the report. Then finish the rest. Copy the exact details from the ticket, such as times, IP addresses, links and file names.</p>
+        <div class="actions-row"><button type="button" id="btnCopy" class="btn btn-secondary">Copy my decisions into the Situation Report</button><span id="copyMsg" class="note" role="status"></span></div>
+
+        <div style="margin-top:1rem;overflow-x:auto">
+        <table class="sitrep" id="sitrep">
+          <caption class="hint" style="text-align:left;caption-side:top">SRT Situation Report</caption>
+          <thead><tr>
+            <th scope="col">Date of entry:<input type="text" id="r_dateOfEntry" aria-label="Date of entry"></th>
+            <th scope="col">Time of entry:<input type="text" id="r_timeOfEntry" aria-label="Time of entry"></th>
+            <th scope="col">Author:<input type="text" id="r_author" aria-label="Author (your full name)" placeholder="Your full name" autocomplete="name"></th>
+          </tr></thead>
+          <tbody id="sitrepBody"></tbody>
+        </table>
+        </div>
+
+        <div id="formError" class="error hidden" role="alert"></div>
+        <div class="actions-row">
+          <button type="submit" id="btnSubmit" class="btn btn-primary">Submit for feedback</button>
+          <span class="note">You can change your answers and submit again.</span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- =========================== RESULTS =========================== -->
+  <section id="screenResult" class="hidden" aria-labelledby="resTitle">
+    <div class="card">
+      <h1 id="resTitle">Your feedback</h1>
+      <p class="score" id="resScore"></p>
+      <p class="note">This is practice feedback. Your assessor makes the final decision about your competency.</p>
+      <div class="actions-row">
+        <button type="button" id="btnPdf" class="btn btn-primary">Download my report as PDF</button>
+        <button type="button" id="btnBack" class="btn btn-secondary">Go back and change my answers</button>
+        <button type="button" id="btnNew" class="btn btn-secondary">Start a new session</button>
+      </div>
+    </div>
+    <div id="resCriteria"></div>
+    <div class="card">
+      <h2>Your Situation Report and the model answer</h2>
+      <p>Compare your words with the model answer. Yours does not have to be the same. It must be clear, correct and complete.</p>
+      <div style="overflow-x:auto"><table class="compare" id="resCompare"></table></div>
+    </div>
+  </section>
+</main>
+<footer>South Regional Technologies is a fictional company used for training. All client names and details are made up.</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- State ---------------- */
+  var session = null;      /* what the server sent when we started */
+  var lastResult = null;   /* what the server sent when we submitted */
+  var lastAnswers = null, lastReport = null;
+  var busy = false;
+
+  var KIND = { ip: "IP address", url: "Web link", hash: "File hash (SHA256)", email: "Email address", file: "File name", device: "Device" };
+
+  /* The Situation Report rows, in the same order as the SRT template. */
+  var ROWS = [
+    { id: "detected",      label: "Date and Time incident detected", help: "", type: "text" },
+    { id: "status",        label: "Current Status", help: "New, In Progress, Resolved", type: "select" },
+    { id: "type",          label: "Incident Type", help: "Describe the threat type which has been exploited", type: "text" },
+    { id: "description",   label: "Incident Description", help: "Describe in less than 100 words the nature of the threat", type: "area", count: true },
+    { id: "scope",         label: "Scope", help: "List the affected networks, systems and/or applications", type: "area" },
+    { id: "impact",        label: "Impact", help: "List the potential affected stakeholder(s) and system(s)", type: "area" },
+    { id: "severity",      label: "Severity", help: "Outline the impact of the incident on your organisation(s) and public safety or services", type: "area" },
+    { id: "notifications", label: "Notifications Actioned", help: "According to the CIRP who should this threat be reported to", type: "area" },
+    { id: "assistance",    label: "Assistance required", help: "What assistance do we require from other organisations? (e.g. ACSC, law enforcement)", type: "area" },
+    { id: "actions",       label: "Recommended actions to resolve incident", help: "", type: "area" },
+    { id: "notes",         label: "Additional notes", help: "", type: "area" },
+    { id: "contact",       label: "Contact details for incident manager and others if required", help: "", type: "area" }
+  ];
+  var AUTO_FIELDS = ["status", "type", "notifications", "assistance", "actions", "severity"];
+  var autoValues = {};     /* what the Copy button last put in each field */
+
+  function $(id) { return document.getElementById(id); }
+  function make(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "class") { e.className = attrs[k]; }
+      else if (k === "text") { e.textContent = attrs[k]; }
+      else { e.setAttribute(k, attrs[k]); }
+    });
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+  function show(id) { $(id).classList.remove("hidden"); }
+  function hide(id) { $(id).classList.add("hidden"); }
+  function showError(id, msg) { var e = $(id); e.textContent = msg; e.classList.remove("hidden"); }
+  function wordCount(s) { var t = (s || "").trim(); return t ? t.split(/\s+/).length : 0; }
+
+  /* ---------------- Talk to the server ---------------- */
+  async function post(payload) {
+    var res = await fetch("/api/quick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    var raw = await res.text(), data;
+    try { data = JSON.parse(raw); } catch (e) { throw new Error("The server sent an unexpected reply. Please try again."); }
+    if (data.error) { throw new Error(data.error); }
+    return data;
+  }
+
+  /* ---------------- Start ---------------- */
+  async function startLevel(level, btn) {
+    if (busy) { return; }
+    busy = true; hide("startError");
+    document.querySelectorAll(".level-btn").forEach(function (b) { b.disabled = true; });
+    try {
+      session = await post({ action: "start", level: level });
+      renderWork();
+      hide("screenStart"); show("screenWork");
+      $("sessionChip").textContent = "Session " + session.sessionNumber;
+      show("sessionChip");
+      window.scrollTo(0, 0);
+    } catch (e) {
+      showError("startError", e.message + " If this keeps happening, tell your trainer.");
+    } finally {
+      busy = false;
+      document.querySelectorAll(".level-btn").forEach(function (b) { b.disabled = false; });
+    }
+  }
+
+  /* ---------------- Draw the ticket and form ---------------- */
+  function copyText(text, btn) {
+    var plain = text.replace(/\[\.\]/g, "[.]");     /* keep links defanged when copied */
+    function done() { var old = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = old; }, 1200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(plain).then(done, function () {}); }
+  }
+
+  function renderWork() {
+    var t = session.ticket;
+    var head = $("ticketHead"); head.innerHTML = "";
+    [["Ticket", t.number], ["Session", session.sessionNumber], ["Level", session.level],
+     ["Client", t.client + " (" + t.clientContext + ")"], ["Contact", t.clientContact],
+     ["From", t.reporter], ["Received", t.received]].forEach(function (p) {
+      head.appendChild(make("div", {}, [make("b", { text: p[0] + ":" }), make("span", { text: p[1] })]));
+    });
+    $("tSubject").textContent = t.subject;
+    $("tMessage").textContent = t.message;
+
+    var ev = $("tEvidence"); ev.innerHTML = "";
+    if (t.evidence) {
+      t.evidence.forEach(function (e) {
+        ev.appendChild(make("div", { class: "evidence" }, [make("div", { class: "src", text: e.source }), make("div", { text: e.text })]));
+      });
+    } else {
+      t.evidenceRaw.forEach(function (e) {
+        ev.appendChild(make("div", { class: "evidence" }, [make("div", { class: "src", text: e.source }), make("pre", { class: "raw", text: e.text })]));
+      });
+      ev.appendChild(make("div", { class: "evidence" }, [make("div", { class: "src", text: "Other log lines from the same time" }), make("pre", { class: "raw", text: t.noise.join("\n") })]));
+      ev.appendChild(make("p", { text: t.pressure }));
+    }
+
+    var box = $("tIocs"); box.innerHTML = "";
+    if (t.iocs && t.iocs.length) {
+      var wrap = make("div", { class: "iocbox" }, [make("h3", { text: "Indicators of compromise (IOCs)" }),
+        make("p", { class: "hint", text: "These are the clues that show the attack. Copy them into your report." })]);
+      t.iocs.forEach(function (i) {
+        var b = make("button", { type: "button", class: "btn btn-secondary btn-small", text: "Copy" });
+        b.addEventListener("click", function () { copyText(i.v, b); });
+        wrap.appendChild(make("div", { class: "ioc" }, [make("span", { class: "kind", text: KIND[i.t] || i.t }), make("code", { text: i.v }), b]));
+      });
+      box.appendChild(wrap);
+    }
+    $("tNote").textContent = "Web links are shown with hxxp and [.] so nobody clicks them by mistake.";
+
+    /* Decisions */
+    var o = session.options;
+    function radios(containerId, name, list) {
+      var c = $(containerId); c.innerHTML = "";
+      list.forEach(function (x) {
+        var input = make("input", { type: "radio", name: name, value: x.id });
+        c.appendChild(make("label", { class: "opt" }, [input, make("span", { text: x.label })]));
+      });
+    }
+    function checks(containerId, name, list, exclusiveId) {
+      var c = $(containerId); c.innerHTML = "";
+      list.forEach(function (x) {
+        var input = make("input", { type: "checkbox", name: name, value: x.id });
+        if (exclusiveId) {
+          input.addEventListener("change", function () {
+            var all = c.querySelectorAll("input");
+            if (input.checked && x.id === exclusiveId) { all.forEach(function (i) { if (i !== input) { i.checked = false; } }); }
+            else if (input.checked) { all.forEach(function (i) { if (i.value === exclusiveId) { i.checked = false; } }); }
+          });
+        }
+        c.appendChild(make("label", { class: "opt" }, [input, make("span", { text: x.label })]));
+      });
+    }
+    radios("qPlaybook", "playbook", o.playbooks);
+    checks("qActions", "actions", o.actions);
+    radios("qEscalation", "escalation", o.escalations);
+    checks("qReports", "reports", o.reports, "none");
+    var hard = session.level === "ICTCYS406";
+    if (hard) { radios("qSeverity", "severity", o.severities); checks("qEvidence", "evidence", o.evidence); show("fsSeverity"); show("fsEvidence"); }
+    else { hide("fsSeverity"); hide("fsEvidence"); }
+
+    /* Situation Report rows */
+    var body = $("sitrepBody"); body.innerHTML = "";
+    ROWS.forEach(function (r) {
+      var th = make("th", { scope: "row" }, [document.createTextNode(r.label)]);
+      if (r.help) { th.appendChild(make("small", { text: r.help })); }
+      var field;
+      if (r.type === "select") {
+        field = make("select", { id: "r_" + r.id, "aria-label": r.label });
+        ["", "New", "In Progress", "Resolved"].forEach(function (v) { field.appendChild(make("option", { value: v, text: v || "Choose one" })); });
+      } else if (r.type === "area") { field = make("textarea", { id: "r_" + r.id, "aria-label": r.label }); }
+      else { field = make("input", { type: "text", id: "r_" + r.id, "aria-label": r.label }); }
+      var td = make("td", { colspan: "2" }, [field]);   /* spans the Time and Author columns */
+      if (r.count) {
+        var wc = make("div", { class: "word-count", id: "wc_" + r.id, "aria-live": "polite", text: "0 of 100 words" });
+        field.addEventListener("input", function () { wc.textContent = wordCount(field.value) + " of 100 words"; });
+        td.appendChild(wc);
+      }
+      body.appendChild(make("tr", {}, [th, td]));
+    });
+
+    /* Date and time of entry (Perth time) */
+    var now = new Date();
+    $("r_dateOfEntry").value = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Perth", day: "2-digit", month: "2-digit", year: "numeric" }).format(now);
+    $("r_timeOfEntry").value = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Perth", hour: "2-digit", minute: "2-digit", hour12: false }).format(now) + " AWST";
+    $("r_author").value = "";
+    autoValues = {};
+    hide("formError"); $("copyMsg").textContent = "";
+  }
+
+  /* ---------------- Read the form ---------------- */
+  function checkedValues(name) {
+    return Array.prototype.map.call(document.querySelectorAll('input[name="' + name + '"]:checked'), function (i) { return i.value; });
+  }
+  function readAnswers() {
+    var pb = checkedValues("playbook"), es = checkedValues("escalation"), sv = checkedValues("severity");
+    return { playbook: pb[0] || "", escalation: es[0] || "", severity: sv[0] || "",
+             actions: checkedValues("actions"), reports: checkedValues("reports"), evidence: checkedValues("evidence") };
+  }
+  function readReport() {
+    var r = { dateOfEntry: $("r_dateOfEntry").value, timeOfEntry: $("r_timeOfEntry").value, author: $("r_author").value.trim() };
+    ROWS.forEach(function (x) { r[x.id] = $("r_" + x.id).value; });
+    return r;
+  }
+  function labelOf(list, id) { var f = list.filter(function (x) { return x.id === id; })[0]; return f ? f.label : ""; }
+
+  /* ---------------- Copy decisions into the report ---------------- */
+  var SHORT_TYPE = { phishing: "Phishing", malware: "Malware", databreach: "Data breach" };
+  var SHORT_ESC = { L1: "L1 only (ticket logged and closed)", L2: "L2 Senior Technician", CIRT: "CIRT (Cyber Incident Response Team)" };
+  function copyDecisions() {
+    var a = readAnswers(), o = session.options, kept = 0, filled = 0;
+    var values = {};
+    values.status = "In Progress";
+    if (a.playbook) { values.type = SHORT_TYPE[a.playbook]; }
+    if (a.escalation) { values.notifications = "Escalated to " + SHORT_ESC[a.escalation] + ". Client contact told. Ticket " + session.ticket.number + " updated."; }
+    var reps = a.reports.filter(function (x) { return x !== "none"; }).map(function (id) { return labelOf(o.reports, id).replace(/ \(.*\)$/, ""); });
+    if (a.reports.length) { values.assistance = reps.length ? reps.join("; ") + ". Reports made by the CIRT." : "None needed."; }
+    if (a.actions.length) { values.actions = a.actions.map(function (id) { return labelOf(o.actions, id); }).join(". ") + "."; }
+    if (a.severity) { values.severity = a.severity + ". "; }
+    Object.keys(values).forEach(function (id) {
+      var f = $("r_" + id), cur = f.value.trim();
+      if (!cur || cur === (autoValues[id] || "").trim() || (id === "severity" && cur === (autoValues[id] || "").trim())) {
+        f.value = values[id]; autoValues[id] = values[id]; filled++;
+      } else { kept++; }
+    });
+    $("copyMsg").textContent = filled ? ("Copied into " + filled + " fields." + (kept ? " " + kept + " fields already had your own words, so they were kept." : "")) : "Make your decisions first, then copy them.";
+  }
+
+  /* ---------------- Submit ---------------- */
+  async function submit(ev) {
+    ev.preventDefault();
+    if (busy) { return; }
+    hide("formError");
+    var a = readAnswers(), r = readReport(), missing = [];
+    if (!a.playbook) { missing.push("question 1 (playbook)"); }
+    if (!a.actions.length) { missing.push("question 2 (actions)"); }
+    if (!a.escalation) { missing.push("question 3 (escalation point)"); }
+    if (!a.reports.length) { missing.push("question 4 (external reports)"); }
+    if (session.level === "ICTCYS406") {
+      if (!a.severity) { missing.push("question 5 (severity)"); }
+      if (!a.evidence.length) { missing.push("question 6 (evidence)"); }
+    }
+    if (!r.author) { missing.push("your name in the Author box"); }
+    if (wordCount(r.description) > 100) { missing.push("a shorter description (100 words or less)"); }
+    if (missing.length) {
+      showError("formError", "Please complete: " + missing.join(", ") + ".");
+      $("formError").scrollIntoView({ block: "center" });
+      return;
+    }
+    busy = true; $("btnSubmit").disabled = true; $("btnSubmit").textContent = "Marking...";
+    try {
+      var data = await post({ action: "submit", sessionNumber: session.sessionNumber, level: session.level, seed: session.seed, answers: a, report: r });
+      lastResult = data.result; lastAnswers = a; lastReport = r;
+      renderResult();
+      hide("screenWork"); show("screenResult"); window.scrollTo(0, 0);
+    } catch (e) {
+      showError("formError", e.message);
+    } finally {
+      busy = false; $("btnSubmit").disabled = false; $("btnSubmit").textContent = "Submit for feedback";
+    }
+  }
+
+  /* ---------------- Results ---------------- */
+  function renderResult() {
+    var res = lastResult;
+    $("resScore").textContent = "Score: " + res.total + " out of " + res.max;
+    var box = $("resCriteria"); box.innerHTML = "";
+    res.criteria.forEach(function (c) {
+      var badge = make("span", { class: "badge " + (c.met ? "met" : "notmet"), text: c.met ? "Met" : "Not yet met" });
+      var ul = make("ul", { class: "fb" });
+      c.items.forEach(function (i) {
+        var cls = i.ok === true ? "yes" : (i.ok === false ? "no" : "info");
+        var word = i.ok === true ? "Correct" : (i.ok === false ? "Check this" : "Note");
+        ul.appendChild(make("li", {}, [make("span", { class: "tick " + cls, text: word }), document.createTextNode(" "), make("b", { text: i.text + ". " }), document.createTextNode(i.note || "")]));
+      });
+      box.appendChild(make("section", { class: "crit" }, [
+        make("header", {}, [make("h2", { text: "Performance criteria " + c.code + ": " + c.title }), make("span", {}, [badge, document.createTextNode("  " + c.got + " of " + c.max)])]),
+        ul
+      ]));
+    });
+
+    var tbl = $("resCompare"); tbl.innerHTML = "";
+    tbl.appendChild(make("thead", {}, [make("tr", {}, [make("th", { text: "Field" }), make("th", { text: "Your answer" }), make("th", { text: "Model answer" })])]));
+    var tb = make("tbody");
+    var m = res.model;
+    var rows = [["Incident Type", lastReport.type, res.typeLabel]].concat(ROWS.filter(function (r) { return r.id !== "detected" && r.id !== "status" && r.id !== "type"; })
+      .map(function (r) { return [r.label, lastReport[r.id], m[r.id]]; }));
+    rows.forEach(function (r) { tb.appendChild(make("tr", {}, [make("th", { scope: "row", text: r[0] }), make("td", { text: r[1] || "(blank)" }), make("td", { text: r[2] || "" })])); });
+    tbl.appendChild(tb);
+  }
+
+  /* ---------------- PDF ---------------- */
+  function downloadPDF() {
+    if (!window.jspdf) { alert("The PDF tool did not load. Check your internet connection and try again."); return; }
+    var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+    var W = 210, M = 15, usable = W - M * 2, y = M;
+    function ensure(h) { if (y + h > 285) { doc.addPage(); y = M; } }
+    function lines(text, w, size, style) { doc.setFont("helvetica", style || "normal"); doc.setFontSize(size || 10); return doc.splitTextToSize(String(text || ""), w); }
+
+    /* Title */
+    doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(77, 98, 0);
+    doc.text("SRT Situation Report", W / 2, y + 6, { align: "center" }); y += 12;
+    doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.setTextColor(60, 60, 60);
+    var sub = doc.splitTextToSize("Session " + session.sessionNumber + "  |  " + session.level + " " + session.levelName + "  |  Ticket " + session.ticket.number + "  |  " + session.ticket.client, usable);
+    sub.forEach(function (l) { doc.text(l, M, y); y += 4.5; });
+    y += 2;
+
+    /* Header row of the template: green with dark text */
+    var colW = usable / 3, r = lastReport;
+    doc.setFillColor(121, 153, 0); doc.rect(M, y, usable, 9, "F");
+    doc.setDrawColor(34, 34, 34); doc.rect(M, y, usable, 9);
+    doc.setTextColor(15, 26, 5); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+    doc.text("Date of entry: " + r.dateOfEntry, M + 2, y + 6);
+    doc.text("Time of entry: " + r.timeOfEntry, M + colW + 2, y + 6);
+    doc.text("Author: " + r.author, M + colW * 2 + 2, y + 6);
+    y += 9;
+
+    /* Rows */
+    var labelW = usable * 0.34, valW = usable - labelW;
+    ROWS.forEach(function (row) {
+      var lab = lines(row.label + (row.help ? " (" + row.help + ")" : ""), labelW - 4, 9, "bold");
+      var val = lines(r[row.id] || "", valW - 4, 9, "normal");
+      var h = Math.max(lab.length, val.length) * 4.2 + 4;
+      ensure(h);
+      doc.setDrawColor(34, 34, 34); doc.rect(M, y, labelW, h); doc.rect(M + labelW, y, valW, h);
+      doc.setTextColor(20, 20, 20);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(9); lab.forEach(function (l, i) { doc.text(l, M + 2, y + 5 + i * 4.2); });
+      doc.setFont("helvetica", "normal"); val.forEach(function (l, i) { doc.text(l, M + labelW + 2, y + 5 + i * 4.2); });
+      y += h;
+    });
+
+    /* Decisions and feedback on new pages */
+    doc.addPage(); y = M;
+    doc.setTextColor(77, 98, 0); doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text("Decisions and feedback", M, y + 5); y += 11;
+    doc.setTextColor(20, 20, 20); doc.setFontSize(10);
+    var o = session.options, a = lastAnswers;
+    var summary = [
+      ["Playbook", labelOf(o.playbooks, a.playbook)],
+      ["Actions", a.actions.map(function (id) { return labelOf(o.actions, id); }).join("; ")],
+      ["Next escalation point", labelOf(o.escalations, a.escalation)],
+      ["External reports", a.reports.map(function (id) { return labelOf(o.reports, id); }).join("; ")]
+    ];
+    if (session.level === "ICTCYS406") {
+      summary.push(["Severity", a.severity]);
+      summary.push(["Evidence to keep", a.evidence.map(function (id) { return labelOf(o.evidence, id); }).join("; ")]);
+    }
+    summary.forEach(function (p) {
+      var l = lines(p[1] || "(none)", usable - 42, 10, "normal"); ensure(l.length * 4.8 + 2);
+      doc.setFont("helvetica", "bold"); doc.text(p[0] + ":", M, y);
+      doc.setFont("helvetica", "normal"); l.forEach(function (t, i) { doc.text(t, M + 42, y + i * 4.8); });
+      y += l.length * 4.8 + 2;
+    });
+    y += 3;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12);
+    doc.text("Score: " + lastResult.total + " out of " + lastResult.max + "  (practice feedback only)", M, y); y += 7;
+    lastResult.criteria.forEach(function (c) {
+      ensure(16); doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(77, 98, 0);
+      doc.text(c.code + " " + c.title + ": " + (c.met ? "Met" : "Not yet met") + " (" + c.got + " of " + c.max + ")", M, y); y += 5.5;
+      doc.setTextColor(20, 20, 20);
+      c.items.forEach(function (i) {
+        var tag = i.ok === true ? "Correct" : (i.ok === false ? "Check" : "Note");
+        var l = lines(tag + ": " + i.text + ". " + (i.note || ""), usable - 4, 9, "normal");
+        ensure(l.length * 4 + 1);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+        l.forEach(function (t, k) { doc.text(t, M + 3, y + k * 4); });
+        y += l.length * 4 + 1;
+      });
+      y += 3;
+    });
+
+    /* Footer on every page */
+    var n = doc.internal.getNumberOfPages();
+    for (var p = 1; p <= n; p++) {
+      doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
+      doc.text("South Regional Technologies (fictional) | Session " + session.sessionNumber + " | Page " + p + " of " + n, W / 2, 292, { align: "center" });
+    }
+    doc.save("SRT-Situation-Report-" + session.sessionNumber + ".pdf");
+  }
+
+  /* ---------------- Wiring ---------------- */
+  document.querySelectorAll(".level-btn").forEach(function (b) {
+    b.addEventListener("click", function () { startLevel(b.getAttribute("data-level"), b); });
+  });
+  $("btnCopy").addEventListener("click", copyDecisions);
+  $("form").addEventListener("submit", submit);
+  $("btnPdf").addEventListener("click", downloadPDF);
+  $("btnBack").addEventListener("click", function () { hide("screenResult"); show("screenWork"); window.scrollTo(0, 0); });
+  $("btnNew").addEventListener("click", function () {
+    if (!confirm("Start a new session? Your answers on this page will be cleared. Download your PDF first if you need it.")) { return; }
+    session = null; lastResult = null; hide("screenResult"); hide("screenWork"); hide("sessionChip"); show("screenStart"); window.scrollTo(0, 0);
+  });
+})();
+</script>
+</body>
+</html>

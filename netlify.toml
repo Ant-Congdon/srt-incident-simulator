@@ -15,6 +15,18 @@
   to = "/.netlify/functions/chat"
   status = 200
 
+# Quick Response version (quick.html). Its function uses no AI model.
+[[redirects]]
+  from = "/api/quick"
+  to = "/.netlify/functions/quick"
+  status = 200
+
+# Short address for the quick version: yoursite.netlify.app/quick
+[[redirects]]
+  from = "/quick"
+  to = "/quick.html"
+  status = 200
+
 # Security headers - applied to every page
 # 
 # Changes from original:
