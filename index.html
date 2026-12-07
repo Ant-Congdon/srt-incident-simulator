@@ -532,7 +532,7 @@
 
   <!-- HEADER -->
   <header class="srt-header">
-    <div class="org">South Regional Technologies &mdash; BSBXCS302</div>
+    <div class="org">South Regional Technologies: BSBXCS302 <span id="sessionChip" style="display:none;margin-left:.75rem;padding:.1rem .7rem;border:2px solid currentColor;border-radius:999px;font-family:monospace"></span></div>
     <h1>Cyber Incident Response Simulator</h1>
     <div class="rail" id="rail" aria-label="Simulation progress">
       <div class="rail-step" data-step="1">Triage</div>
@@ -558,10 +558,6 @@
       <div>
         <label for="studentName">Your name (or Pseudoname)</label>
         <input type="text" id="studentName" placeholder="e.g. Olivia Smith" autocomplete="name">
-      </div>
-      <div>
-        <label for="studentId">Your Reference</label>
-        <input type="text" id="studentId" placeholder="e.g. S12345678">
       </div>
     </div>
 
@@ -1074,7 +1070,7 @@
       doc.setFont("helvetica", "normal");
       doc.setTextColor(93, 107, 78);
       doc.text(
-        "Student: " + (studentName || "—") + "   |   ID: " + (studentId || "—") +
+        "Student: " + (studentName || "-") + "   |   Session: " + (studentId || "-") +
         "   |   Generated: " + new Date().toLocaleString("en-AU"),
         margin, y
       );
@@ -1201,13 +1197,32 @@
   }
 
   /* ----------------------------------------------------------------
+     makeSessionNumber
+     Builds a session number such as SRT-261207-K7M2Q.
+     The date is the Perth date. The last 5 characters are random and
+     skip look-alike characters (0, O, 1, I, L).
+  ---------------------------------------------------------------- */
+  function makeSessionNumber() {
+    var chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    var bytes = new Uint32Array(5);
+    window.crypto.getRandomValues(bytes);
+    var tail = "";
+    for (var i = 0; i < 5; i++) { tail += chars.charAt(bytes[i] % chars.length); }
+    var parts = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Perth", year: "2-digit", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    var get = function (t) { return parts.filter(function (p) { return p.type === t; })[0].value; };
+    return "SRT-" + get("year") + get("month") + get("day") + "-" + tail;
+  }
+
+  /* ----------------------------------------------------------------
      startIncident
   ---------------------------------------------------------------- */
   function startIncident() {
     studentName = document.getElementById("studentName").value.trim();
-    studentId   = document.getElementById("studentId").value.trim();
+    studentId   = makeSessionNumber();   /* made automatically, saved in the student_id column */
     startScreen.classList.add("hidden");
     workArea.classList.remove("hidden");
+    var chip = document.getElementById("sessionChip");
+    chip.textContent = "Session " + studentId; chip.style.display = "inline-block";
     updateRail(1);
     sendTurn("Begin the simulation now.", false);
   }
