@@ -162,12 +162,12 @@
         <span class="name">Identify and report online security threats</span>
         <span class="desc">A clear ticket. The key evidence is labelled for you.</span>
       </button>
-      <button class="level-btn" data-level="ICTCYS406" type="button">
+      <a class="level-btn" href="/?unit=ICTCYS406" style="text-decoration:none">
         <span class="tag">Level 2</span>
         <span class="code">ICTCYS406</span>
         <span class="name">Respond to cyber security incidents</span>
-        <span class="desc">A raw ticket with logs and noise. You find the key evidence and answer extra questions.</span>
-      </button>
+        <span class="desc">A full incident with six decision points. You chat with the simulator and keep a Situation Report.</span>
+      </a>
     </div>
     <p class="note">You do not need a student number. A session number is made for you when you choose a level.</p>
     <div id="startError" class="error hidden" role="alert"></div>
@@ -616,12 +616,13 @@
   }
 
   /* ---------------- Wiring ---------------- */
-  document.querySelectorAll(".level-btn").forEach(function (b) {
+  document.querySelectorAll("button.level-btn").forEach(function (b) {
     b.addEventListener("click", function () { startLevel(b.getAttribute("data-level"), b); });
   });
   /* A link such as /quick?level=ICTCYS406 starts that level at once. */
   var wanted = new URLSearchParams(window.location.search).get("level");
-  if (wanted === "BSBXCS302" || wanted === "ICTCYS406") { startLevel(wanted); }
+  if (wanted === "BSBXCS302") { startLevel(wanted); }
+  else if (wanted === "ICTCYS406") { window.location.replace("/?unit=ICTCYS406"); }
   $("btnCopy").addEventListener("click", copyDecisions);
   $("form").addEventListener("submit", submit);
   $("btnPdf").addEventListener("click", downloadPDF);

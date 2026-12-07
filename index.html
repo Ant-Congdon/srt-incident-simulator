@@ -529,7 +529,7 @@
     /* Level picker on the start screen */
     .level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
     @media (max-width: 760px) { .level-grid { grid-template-columns: 1fr; } }
-    .level-link { display: flex; flex-direction: column; gap: .35rem; min-height: 200px; padding: 1.25rem; text-decoration: none;
+    .level-link { font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: .35rem; min-height: 200px; padding: 1.25rem; text-decoration: none;
       background: #799900; color: #0f1a05; border: 3px solid #2d3a00; border-radius: 16px; }
     .level-link:hover { background: #8bb000; }
     .level-link:focus-visible { outline: 3px solid #2d3a00; outline-offset: 3px; }
@@ -547,7 +547,7 @@
 
   <!-- HEADER -->
   <header class="srt-header">
-    <div class="org">South Regional Technologies: BSBXCS302 <span id="sessionChip" style="display:none;margin-left:.75rem;padding:.1rem .7rem;border:2px solid currentColor;border-radius:999px;font-family:monospace"></span></div>
+    <div class="org">South Regional Technologies <span id="sessionChip" style="display:none;margin-left:.75rem;padding:.1rem .7rem;border:2px solid currentColor;border-radius:999px;font-family:monospace"></span></div>
     <h1>Cyber Incident Response Simulator</h1>
     <div class="rail" id="rail" aria-label="Simulation progress">
       <div class="rail-step" data-step="1">Triage</div>
@@ -572,21 +572,19 @@
           <span class="level-name">Identify and report online security threats</span>
           <span class="level-desc">A clear ticket. The key evidence is labelled for you.</span>
         </a>
-        <a class="level-link" href="/quick?level=ICTCYS406">
+        <button type="button" class="level-link" id="level406">
           <span class="level-tag">Level 2</span>
           <span class="level-code">ICTCYS406</span>
           <span class="level-name">Respond to cyber security incidents</span>
-          <span class="level-desc">A raw ticket with logs and noise. You find the key evidence and answer extra questions.</span>
-        </a>
+          <span class="level-desc">A full incident with six decision points. You chat with the simulator, keep a Situation Report and log your decisions.</span>
+        </button>
       </div>
       <p class="level-note">A session number is made for you. You do not need a student number.</p>
     </section>
 
-    <hr class="level-divider">
-    <h2>Or use the full simulator</h2>
-    <p>The full simulator has six decision points. You chat with the simulator at each one.</p>
-
-    <h3 class="before-heading">Before you begin</h3>
+    <section id="fullIntro" class="hidden" aria-labelledby="fullHeading">
+    <button type="button" class="btn" id="backToLevels" style="margin-bottom:1rem">Back to the level choice</button>
+    <h2 id="fullHeading">ICTCYS406: Respond to cyber security incidents</h2>
     <p>You are a tier 1 analyst on the service desk at South Regional Technologies. A ticket is about to arrive. Work through the incident across six decision points. At each one, type what you would do and, just as importantly, why.</p>
     <p>Use the Situation Report and Logbook panels beside the chat as you go. Keep the SitRep current and log every decision with the time, the action and your reasoning.</p>
 
@@ -602,6 +600,7 @@
     </div>
 
     <button class="btn btn-primary" id="beginBtn">Start the incident</button>
+    </section>
   </div>
 
   <!-- MAIN WORKING AREA -->
@@ -1098,7 +1097,7 @@
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(255, 255, 255);
-    doc.text("South Regional Technologies  |  BSBXCS302 Cyber Incident Response Simulator", margin, 11);
+    doc.text("South Regional Technologies  |  ICTCYS406 Cyber Incident Response Simulator", margin, 11);
     doc.setFontSize(15);
     doc.setFont("helvetica", "bold");
     doc.text("Cyber Security Situation Report", margin, 22);
@@ -1227,7 +1226,7 @@
       doc.setFont("helvetica", "normal");
       doc.setTextColor(170, 184, 154);
       doc.text(
-        "SRT Incident Response Simulator  |  BSBXCS302  |  Page " + i + " of " + total,
+        "SRT Incident Response Simulator  |  ICTCYS406  |  Page " + i + " of " + total,
         pageW / 2, pageH - 8, { align: "center" }
       );
     }
@@ -1242,6 +1241,17 @@
      The date is the Perth date. The last 5 characters are random and
      skip look-alike characters (0, O, 1, I, L).
   ---------------------------------------------------------------- */
+  /* Level choice: ICTCYS406 opens the full simulator. BSBXCS302 is a link to the quick exercise. */
+  function showFullIntro(open) {
+    document.getElementById("fullIntro").classList.toggle("hidden", !open);
+    document.querySelector(".level-picker").classList.toggle("hidden", open);
+    if (open) { document.getElementById("studentName").focus(); }
+    window.scrollTo(0, 0);
+  }
+  document.getElementById("level406").addEventListener("click", function () { showFullIntro(true); });
+  document.getElementById("backToLevels").addEventListener("click", function () { showFullIntro(false); });
+  if (new URLSearchParams(window.location.search).get("unit") === "ICTCYS406") { showFullIntro(true); }
+
   function makeSessionNumber() {
     var chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
     var bytes = new Uint32Array(5);
